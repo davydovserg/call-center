@@ -56,7 +56,7 @@ async function takeBatch(){
   if(!getOwner()){askOwner();if(!getOwner())return}
   const left=items.filter(it=>isMine(it)&&!statusOf(it)&&it.phones.length).length;
   if(left>TAKE_WHEN_LEFT){toast('Сначала пройди свои: осталось '+left,3000);return}
-  const me=getOwner(),sheet=isBeautyTheme()?undefined:theme;
+  const me=getOwner(),theme0=theme,sheet=sheetOf();
   taking=true; renderTeam();
   try{
     await flushOutbox();
@@ -72,8 +72,7 @@ async function takeBatch(){
     const worker=async()=>{
       for(let id;(id=queue.shift());){
         try{
-          await fetch(API_URL,{method:'POST',mode:'no-cors',keepalive:true,
-            body:new Blob([JSON.stringify({key:id,sheet,owner:me})],{type:'text/plain;charset=UTF-8'})});
+          await (await postRow(id,theme0,{owner:me})).json();
         }catch(e){console.warn('claim failed',id,e)}
       }
     };

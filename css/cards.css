@@ -151,3 +151,10 @@ a.sheet-item{text-decoration:none;color:inherit}
 .say{padding:0 0 16px}
 .say b{font-size:14px;color:var(--accent)}
 .say p{font-size:16.5px;line-height:1.45;margin-top:2px}
+
+/* сохранено ли в таблицу */
+.sync{display:flex;align-items:center;gap:8px;padding:2px 0 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.sync::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--call);flex-shrink:0}
+.sync.wait::before{background:var(--accent)}
+.sync.bad{color:var(--red)}
+.sync.bad::before{background:var(--red)}

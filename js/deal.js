@@ -20,7 +20,7 @@ function openDeal(id){
     own(it);
     const s=st(id),line='Передан Сергею '+new Date().toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
     if(!String(s.n||'').includes(line))s.n=(s.n?s.n.replace(/\s+$/,'')+'\n':'')+line;
-    s.s='interest'; s.ts=s.d=Date.now(); saveState();
+    s.s='interest'; s.ts=Date.now(); saveState();
     queuePush(id,{result:STATUS.interest.t,note:s.n});
   }
   copyText(text);                                   // запасной вариант: текст уже в буфере

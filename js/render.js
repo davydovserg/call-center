@@ -28,23 +28,25 @@ function build(rows){
     const calledAt=sheetCall?new Date(sheetCall).getTime():0;
 
     const local=state[key]||{};
-    const owner=ownerFrom(pick(row,/кто занимается/i),local);
-    // Своё несохранённое изменение держим до подтверждения таблицей (до суток), иначе таблица главнее.
-    const same=(local.s||'')===resKey&&String(local.n||'').trim()===sheetNote;
-    const foreign=owner&&norm(owner)!==norm(getOwner())&&!isAdmin();
-    const keep=!same&&!foreign&&(local.d?Date.now()-local.d<864e5:!syncV2&&((local.s&&!resKey)||(local.n&&!sheetNote)));
+    const wait=pendingOf(key), fresh=Date.now()-(local.ok||0)<60000;   // ещё не записано / записано только что
+    const owner=wait.owner!==undefined?wait.owner:ownerFrom(pick(row,/кто занимается/i),local);
+    // старые отметки из прежней версии сайта переносим в таблицу один раз
+    if(!syncV2&&!owner){
+      if(local.s&&!resKey&&wait.result===undefined)queuePush(key,{result:STATUS[local.s].t});
+      if(local.n&&!sheetNote&&wait.note===undefined)queuePush(key,{note:local.n});
+    }
+    // главная — таблица; своё держим, пока она не подтвердила запись
+    const keepS=fresh||pendingOf(key).result!==undefined, keepN=fresh||pendingOf(key).note!==undefined;
     state[key]={
-      s:       keep?local.s||'':resKey,
-      n:       keep?local.n||'':sheetNote,
-      d:       keep?local.d:0,
+      s:       keepS?local.s||'':resKey,
+      n:       keepN?local.n||'':sheetNote,
+      ok:      local.ok,
       own:     owner&&local.own?local.own:undefined,
       tpl:     local.tpl,
       calledAt:local.calledAt||calledAt||0,
       ts:      Math.max(local.ts||0,sheetUpd?new Date(sheetUpd).getTime():0),
       p:       local.p||0
     };
-
-    if(keep)queuePush(key,{result:local.s?STATUS[local.s].t:'',note:local.n||''});
 
     const rowKey =pick(row,/^key$/i);
     const rowName=pick(row,/^(name|название|с)$/i)||(/^(https?:\/\/|[\w-]+\.[\w.-]+\/)/i.test(rowKey)?'':rowKey);

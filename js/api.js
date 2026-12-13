@@ -7,6 +7,7 @@ const REQUEST_TIMEOUT = 12000;
 const RETRY_DELAYS    = [2000, 5000]; // мс перед 2-й и 3-й попыткой
 
 let fetchToken = 0;
+let loadedAt = 0;
 
 function loadData(){
   const token = ++fetchToken;
@@ -36,7 +37,9 @@ function attemptFetch(attempt, token){
     }
 
     $('err').classList.remove('show');
+    loadedAt = Date.now();
     build(data);
+    flushOutbox();          // дослать то, что не ушло в прошлый раз
     toast('Список обновлён');
   };
 

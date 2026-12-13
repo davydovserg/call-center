@@ -46,9 +46,8 @@ function performPhoneAction(id, action, idx, viaLink){
 
   if(action==='call'){
     s.calledAt=Date.now(); saveState();
-    queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n||'',calledAt:s.calledAt});
     pending=id;
-    toast('📞 Звонок записан');
+    toast('Вернёшься, отметь результат');
     if(!viaLink) setTimeout(()=>{ location.href='tel:+'+d; }, 40);
   }else{
     saveState();
@@ -81,9 +80,8 @@ $('list').addEventListener('click',e=>{
     if(!it.phones.length){e.preventDefault();return}
     own(it);
     s.calledAt=Date.now(); saveState();
-    queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n||'',calledAt:s.calledAt});
     pending=id;
-    toast('📞 Звонок записан');
+    toast('Вернёшься, отметь результат');
     return;
   }
 
@@ -123,8 +121,8 @@ $('list').addEventListener('click',e=>{
     e.preventDefault();
     const v=el.dataset.s;
     own(it);
-    s.s=s.s===v?'':v; s.ts=s.d=Date.now(); saveState();
-    queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n||'',calledAt:s.calledAt||0});
+    s.s=s.s===v?'':v; s.ts=Date.now(); saveState();
+    queuePush(id,{result:s.s?STATUS[s.s].t:''});
     pending=null;
     toast(s.s?STATUS[s.s].t+' ✓':'Статус снят');
     card.classList.remove('ask');
@@ -143,8 +141,8 @@ $('list').addEventListener('input',e=>{
     const id=e.target.closest('.card').dataset.id; const s=st(id);
     const it=items.find(x=>x.id===id); if(!it||!getOwner()||!canWork(it)) return;
     own(it);
-    s.n=e.target.value; s.d=Date.now(); saveState(); autosize(e.target);
-    queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n,calledAt:s.calledAt||0});
+    s.n=e.target.value; s.ts=Date.now(); saveState(); autosize(e.target);
+    queuePush(id,{note:s.n});
   }
 });
 
@@ -154,7 +152,12 @@ document.addEventListener('visibilitychange',()=>{
     if(c){c.classList.add('ask');c.scrollIntoView({behavior:'smooth',block:'center'})}
     pending=null;
   }
-  if(document.visibilityState==='visible') flushOutbox();
+  if(document.visibilityState==='visible'){
+    flushOutbox();
+    // вернулись после паузы: берём свежую таблицу, чтобы видеть, что взяли другие
+    const typing=document.activeElement&&/TEXTAREA|INPUT/.test(document.activeElement.tagName);
+    if(!typing&&Date.now()-loadedAt>60000) setTimeout(loadData,1500);
+  }
 });
 
 /* ---------- клики по шторке ---------- */
