@@ -158,3 +158,10 @@ a.sheet-item{text-decoration:none;color:inherit}
 .sync.wait::before{background:var(--accent)}
 .sync.bad{color:var(--red)}
 .sync.bad::before{background:var(--red)}
+
+/* свой клиент */
+#deal label{display:block;margin-top:12px;font-size:14px;font-weight:700;color:var(--muted)}
+#deal input{display:block;width:100%;margin-top:6px;min-height:48px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:16px;font-weight:500}
+#deal input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.d-err{margin-top:6px;color:var(--red);font-size:14px;font-weight:700}
+.send{margin-top:18px;width:100%;min-height:54px;border-radius:14px;background:var(--call);color:var(--bg);font-size:16px;font-weight:800}

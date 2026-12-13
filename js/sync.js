@@ -19,11 +19,19 @@ function queuePush(key,patch){
   outTimer=setTimeout(flushOutbox,900);
 }
 
+/* клиент, которого агент нашёл сам: новая строка на вкладке «Свои клиенты» */
+const OWN_SHEET='Свои клиенты';
+function queueAdd(add){
+  const key='client-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);   // ключ один на все повторы — дублей не будет
+  outbox.set(outId(key,OWN_SHEET),{key,sheet:OWN_SHEET,v:1,patch:{add}});
+  saveOutbox(); flushOutbox();
+}
+
 /* таблица превращает «15.12» в дату, а «=…» в формулу: апостроф оставляет текст текстом */
 const asText=v=>/^[=+\-\d]/.test(v||'')?"'"+v:v;
 function postRow(key,sheet,patch){
   const body=JSON.stringify({key,sheet:sheet===THEME_MAIN?undefined:sheet,
-    result:patch.result,note:asText(patch.note),owner:patch.owner});  // undefined — колонку не трогаем, '' — очистить
+    result:patch.result,note:asText(patch.note),owner:patch.owner,add:patch.add});  // undefined — колонку не трогаем, '' — очистить
   return fetch(API_URL,{method:'POST',keepalive:true,body:new Blob([body],{type:'text/plain;charset=UTF-8'})});
 }
 

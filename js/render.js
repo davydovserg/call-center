@@ -3,14 +3,16 @@
 const LS_SYNC='krasota_sync_v2';
 let syncV2=(()=>{try{return !!localStorage.getItem(LS_SYNC)}catch(e){return true}})();
 function markSyncV2(){ if(isBeautyTheme()&&!syncV2){syncV2=true;try{localStorage.setItem(LS_SYNC,'1')}catch(e){}} }
+const isOwnKey=k=>/^client-/.test(k);       // клиент агента, не из базы
 function build(rows){
   const hadItems = items.length > 0;
   const scrollY = (typeof window !== 'undefined' && window.scrollY) || 0;
   const seen=new Map();
   rows.forEach((row,i)=>{
-    const site=pick(row,/^(сайт|site|url)$/i)||pick(row,/сайт|site|url/i);
-    if(!site)return;
-    const key=keyOf(site);
+    const site=pick(row,/^(сайт|site|url)$/i)||(isOwnKey(pick(row,/^key$/i))?'':pick(row,/сайт|site|url/i));
+    const ownKey=isOwnKey(pick(row,/^key$/i))?pick(row,/^key$/i):'';
+    if(!site&&!ownKey)return;
+    const key=ownKey||keyOf(site);
     if(seen.has(key))return;
 
     const c=CONTACTS[key]||{};
@@ -49,7 +51,7 @@ function build(rows){
     };
 
     const rowKey =pick(row,/^key$/i);
-    const rowName=pick(row,/^(name|название|с)$/i)||(/^(https?:\/\/|[\w-]+\.[\w.-]+\/)/i.test(rowKey)?'':rowKey);
+    const rowName=pick(row,/^(name|название|с)$/i)||(ownKey||/^(https?:\/\/|[\w-]+\.[\w.-]+\/)/i.test(rowKey)?'':rowKey);
     const name=cleanName(c.name||rowName,key);
     const area=c.name?'':pick(row,/^note$/i);
     const sub=[c.category||pick(row,/^(category|категория)$/i),c.address||pick(row,/^(address|адрес)$/i),area].filter(Boolean).join(' · ');
@@ -162,7 +164,7 @@ function cardHTML(it,idx){
     ${isAdmin()?'':`<button class="ready ${status==='interest'?'on':''}" data-a="deal">Клиент готов</button>`}
     <textarea class="note" data-a="note" rows="1" placeholder="Заметка: ЛПР, время, что сказали…">${esc(s.n||'')}</textarea>
     <div class="meta">
-      <a href="${esc(it.site)}" target="_blank" rel="noopener">${IC.ext}${esc(it.id.replace(/^www\./,''))}</a>
+      ${it.site?`<a href="${esc(it.site)}" target="_blank" rel="noopener">${IC.ext}${esc((isOwnKey(it.id)?keyOf(it.site):it.id).replace(/^www\./,''))}</a>`:'<span></span>'}
       <div class="meta-actions">
         ${it.owner&&!status?`<button class="meta-btn back" data-a="release">Вернуть</button>`:''}
         <button class="meta-btn" data-a="share" title="Ссылка на карточку" aria-label="Ссылка на карточку"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
