@@ -1,4 +1,8 @@
 /* Построение списка и HTML карточек */
+/* один раз переносим старые локальные отметки в таблицу, дальше главная — таблица */
+const LS_SYNC='krasota_sync_v2';
+let syncV2=(()=>{try{return !!localStorage.getItem(LS_SYNC)}catch(e){return true}})();
+function markSyncV2(){ if(isBeautyTheme()&&!syncV2){syncV2=true;try{localStorage.setItem(LS_SYNC,'1')}catch(e){}} }
 function build(rows){
   const hadItems = items.length > 0;
   const scrollY = (typeof window !== 'undefined' && window.scrollY) || 0;
@@ -24,32 +28,40 @@ function build(rows){
     const calledAt=sheetCall?new Date(sheetCall).getTime():0;
 
     const local=state[key]||{};
+    const owner=ownerFrom(pick(row,/кто занимается/i),local);
+    // Своё несохранённое изменение держим до подтверждения таблицей (до суток), иначе таблица главнее.
+    const same=(local.s||'')===resKey&&String(local.n||'').trim()===sheetNote;
+    const foreign=owner&&norm(owner)!==norm(getOwner())&&!isAdmin();
+    const keep=!same&&!foreign&&(local.d?Date.now()-local.d<864e5:!syncV2&&((local.s&&!resKey)||(local.n&&!sheetNote)));
     state[key]={
-      s:       local.s||resKey||'',
-      n:       local.n||sheetNote||'',
+      s:       keep?local.s||'':resKey,
+      n:       keep?local.n||'':sheetNote,
+      d:       keep?local.d:0,
+      own:     owner&&local.own?local.own:undefined,
+      tpl:     local.tpl,
       calledAt:local.calledAt||calledAt||0,
       ts:      Math.max(local.ts||0,sheetUpd?new Date(sheetUpd).getTime():0),
       p:       local.p||0
     };
 
-    if(local.s&&!resKey)        queuePush(key,{result:STATUS[local.s].t,note:local.n||'',calledAt:local.calledAt||0});
-    else if(local.n&&!sheetNote)queuePush(key,{result:local.s?STATUS[local.s].t:'',note:local.n,calledAt:local.calledAt||0});
-    else if(local.calledAt&&!calledAt)queuePush(key,{result:local.s?STATUS[local.s].t:'',note:local.n||'',calledAt:local.calledAt});
+    if(keep)queuePush(key,{result:local.s?STATUS[local.s].t:'',note:local.n||''});
 
     const rowKey =pick(row,/^key$/i);
-    const rowName=pick(row,/^(name|название)$/i)||(/^(https?:\/\/|[\w-]+\.[\w.-]+\/)/i.test(rowKey)?'':rowKey);
+    const rowName=pick(row,/^(name|название|с)$/i)||(/^(https?:\/\/|[\w-]+\.[\w.-]+\/)/i.test(rowKey)?'':rowKey);
     const name=cleanName(c.name||rowName,key);
     const area=c.name?'':pick(row,/^note$/i);
     const sub=[c.category||pick(row,/^(category|категория)$/i),c.address||pick(row,/^(address|адрес)$/i),area].filter(Boolean).join(' · ');
     seen.set(key,{
       id:key,i,site,phones,
       name,
+      owner,
       sub,
       note:c.note||'',
       search:(name+' '+sub+' '+key+' '+phones.map(p=>digits(p)+' '+fmt(p)).join(' ')).toLowerCase()
     });
   });
   items=[...seen.values()];
+  markSyncV2();
   saveState();
   if (typeof saveItemsCache === 'function') saveItemsCache();
   render(hadItems);
@@ -61,22 +73,24 @@ function build(rows){
 const statusOf=it=>(state[it.id]||{}).s||'';
 function passes(it){
   const s=statusOf(it);
+  if(!inScope(it))return false;
   if(filter==='all')return true;
   if(filter==='nophone')return !it.phones.length;
   if(filter==='left')return !s;
   return s===filter;
 }
 function counts(){
-  const n={all:items.length,left:0,callback:0,noanswer:0,interest:0,refused:0,nophone:0};
-  items.forEach(it=>{const s=statusOf(it);if(!s)n.left++;else n[s]++;if(!it.phones.length)n.nophone++});
+  const list=items.filter(inScope);
+  const n={all:list.length,left:0,callback:0,noanswer:0,interest:0,refused:0,nophone:0};
+  list.forEach(it=>{const s=statusOf(it);if(!s)n.left++;else n[s]++;if(!it.phones.length)n.nophone++});
   for(const k in n){ const el=$('n-'+k); if(el.textContent!==String(n[k])){ el.textContent=n[k]; if(counts.ready)bump(el); } }
   if(items.length)counts.ready=true;
-  const doneN=items.length-n.left;
-  const pct=items.length?Math.round(doneN/items.length*100):0;
+  const doneN=list.length-n.left;
+  const pct=list.length?Math.round(doneN/list.length*100):0;
   $('ringFg').style.strokeDashoffset=125.66*(1-pct/100);
   $('ringPct').textContent=pct+'%';
-  const today=items.filter(it=>{const t=(state[it.id]||{}).ts;return t&&new Date(t).toDateString()===new Date().toDateString()}).length;
-  $('sub').innerHTML=`<b>${doneN}</b> из ${items.length} · сегодня <b>${today}</b>`;
+  const today=list.filter(it=>{const t=(state[it.id]||{}).ts;return t&&new Date(t).toDateString()===new Date().toDateString()}).length;
+  $('sub').innerHTML=`<b>${doneN}</b> из ${list.length} · сегодня <b>${today}</b>`;
   return n;
 }
 
@@ -88,6 +102,12 @@ function cardHTML(it,idx){
   const active=phones[sel]||'';
   const activeD=active?digits(active):'';
   const mobiles=phones.filter(p=>isMobile(digits(p)));
+
+  if(!canWork(it))return `<article class="card locked" data-id="${esc(it.id)}" style="animation-delay:${Math.min(idx,12)*25}ms">
+    <div class="c-top">
+      <div class="av">${esc(initials(it.name))}</div>
+      <div class="c-name"><h3>${esc(it.name)}</h3><p>Занято. Ведёт ${esc(holder(it))}</p></div>
+    </div></article>`;
 
   const tag=status?`<span class="tag" style="color:${STATUS[status].c};background:${STATUS[status].bg}">${STATUS[status].t}</span>`:'';
   const color=AV[hash(it.id)%AV.length];
@@ -117,7 +137,7 @@ function cardHTML(it,idx){
   return `<article class="card ${status&&!OPEN.has(status)?'closed':''}" data-id="${esc(it.id)}" style="animation-delay:${Math.min(idx,12)*25}ms">
     <div class="c-top">
       <div class="av" style="background:${color}">${esc(initials(it.name))}</div>
-      <div class="c-name"><h3>${esc(it.name)}</h3>${it.sub?`<p>${esc(it.sub)}</p>`:''}</div>
+      <div class="c-name"><h3>${esc(it.name)}</h3>${it.sub?`<p>${esc(it.sub)}</p>`:''}${it.owner&&!isMine(it)?`<p class="who">Ведёт ${esc(it.owner)}</p>`:''}</div>
       ${tag}
     </div>
     <div class="phone-row">
@@ -125,7 +145,7 @@ function cardHTML(it,idx){
               :`<span class="num none">Номер не найден</span>`}
     </div>
     ${!active&&it.note?`<div class="hint">${esc(it.note)} — откройте сайт и запишитесь/напишите там.</div>`:''}
-    ${mobiles.length&&isBeautyTheme()?`<div class="tpl">
+    ${mobiles.length?`<div class="tpl">
       <span class="tpl-lbl">Сообщение:</span>
       ${Object.entries(MSG_TPL).map(([k,v])=>`<button data-a="tpl" data-t="${k}" class="${tpl===k?'on':''}">${v.t}</button>`).join('')}
     </div>
@@ -137,10 +157,12 @@ function cardHTML(it,idx){
       <a class="btn max" href="${maxHref}" data-a="${maxA||'noop'}" ${maxA?'':'aria-disabled="true"'} target="${maxA==='max'?'_blank':''}" rel="noopener" title="MAX">${IC.max}</a>
     </div>
     <div class="res">${Object.entries(STATUS).map(([k,v])=>`<button data-a="st" data-s="${k}" class="${status===k?'on':''}">${v.t}</button>`).join('')}</div>
+    ${isAdmin()?'':`<button class="ready ${status==='interest'?'on':''}" data-a="deal">Клиент готов</button>`}
     <textarea class="note" data-a="note" rows="1" placeholder="Заметка: ЛПР, время, что сказали…">${esc(s.n||'')}</textarea>
     <div class="meta">
       <a href="${esc(it.site)}" target="_blank" rel="noopener">${IC.ext}${esc(it.id.replace(/^www\./,''))}</a>
       <div class="meta-actions">
+        ${it.owner&&!status?`<button class="meta-btn back" data-a="release">Вернуть</button>`:''}
         <button class="meta-btn" data-a="share" title="Ссылка на карточку" aria-label="Ссылка на карточку"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
         <button class="meta-btn" data-a="copy" title="Копировать номер" ${active?'':'aria-disabled="true"'}>${IC.copy}</button>
         <span>${metaParts.join(' · ')}</span>
@@ -151,11 +173,12 @@ function cardHTML(it,idx){
 
 function render(noAnim){
   counts();
+  renderTeam();
   const q=query.toLowerCase(),qd=query.replace(/\D/g,'');
   let list=items.filter(it=>passes(it)&&(!q||it.search.includes(q)||(qd.length>=3&&it.search.includes(qd))));
   list.sort((a,b)=>(!!b.phones.length-!!a.phones.length)||(((state[a.id]||{}).ts||0)-((state[b.id]||{}).ts||0))||a.i-b.i);
   $('list').innerHTML=list.length?list.map(cardHTML).join('')
-    :`<div class="empty">${IC.empty}<div>${query?'Ничего не найдено':'Здесь пока пусто'}</div></div>`;
+    :`<div class="empty">${IC.empty}<div>${query?'Ничего не найдено':!getOwner()?'Впиши своё имя вверху':curScope()==='mine'&&!items.some(isMine)?'Пока нет компаний. Нажми «Взять '+TAKE_N+'»':'Здесь пока пусто'}</div></div>`;
   $('list').querySelectorAll('.note').forEach(autosize);
   markChanged();
   if (noAnim) {
@@ -166,7 +189,7 @@ function render(noAnim){
   if(next)$('fabTxt').innerHTML=`Следующий <small>${esc(next.name.slice(0,22))}</small>`;
 }
 
-function nextItem(){return items.filter(it=>it.phones.length&&!statusOf(it)).sort((a,b)=>a.i-b.i)[0]}
+function nextItem(){return items.filter(it=>inScope(it)&&it.phones.length&&!statusOf(it)&&(isMine(it)||isFree(it))).sort((a,b)=>a.i-b.i)[0]}
 function autosize(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px'}
 
 /* Плавная смена значений: прошлые статусы храним в localStorage,

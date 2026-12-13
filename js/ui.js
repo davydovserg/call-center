@@ -1,7 +1,7 @@
 /* Фильтры, поиск, FAB, refresh, scroll */
 function setFilter(f){
   filter=f;
-  document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.f===f));
+  document.querySelectorAll('#chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.f===f));
 }
 $('chips').addEventListener('click',e=>{
   const c=e.target.closest('.chip');if(!c)return;
@@ -37,8 +37,8 @@ addEventListener('scroll',()=>$('head').classList.toggle('scrolled',scrollY>4),{
 /* Кто звонит: спрашиваем один раз, меняется тапом по имени в шапке */
 function showOwner(){ const n=getOwner(); $('ownerName').textContent=n||'Имя'; $('ownerBtn').classList.toggle('empty',!n); }
 function askOwner(){
-  const v=prompt('Как вас зовут? Имя попадёт в колонку «кто занимается».', getOwner());
-  if(v!==null){ setOwner(v); showOwner(); }
+  const v=prompt('Твоё имя и первая буква фамилии, например «Аня П». По нему за тобой закрепляются компании.', getOwner());
+  if(v!==null){ setOwner(v); scope=null; showOwner(); loadData(); render(true); }
 }
 $('ownerBtn').addEventListener('click',askOwner);
 showOwner();

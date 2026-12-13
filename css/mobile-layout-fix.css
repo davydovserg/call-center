@@ -57,7 +57,8 @@ main.wrap, .list, .card, .c-top, .c-name, .phone-row, .acts, .res { min-width: 0
   .acts { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, .7fr)); gap: 5px; }
   .btn { min-height: 46px; font-size: clamp(10px, 2.9vw, 12px); }
   .btn.call { font-size: clamp(12px, 3.4vw, 14px); }
-  .fab { left: 16px; right: 16px; width: auto; }
+  .fab { left: 16px; right: 16px; width: auto; transform: none; justify-content: center; }
+  .fab:active { transform: scale(.98); }
 }
 @media (max-width: 360px) {
   .bar { gap: 4px; }

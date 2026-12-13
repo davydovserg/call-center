@@ -6,21 +6,21 @@
 <meta name="theme-color" content="#f5f3f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Обзвон · Красота</title>
+<title>Обзвон · Davydov AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/layout.css">
-<link rel="stylesheet" href="css/cards.css">
-<link rel="stylesheet" href="css/controls.css">
+<link rel="stylesheet" href="css/base.css?v=8">
+<link rel="stylesheet" href="css/layout.css?v=8">
+<link rel="stylesheet" href="css/cards.css?v=8">
+<link rel="stylesheet" href="css/controls.css?v=8">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192x192.png">
-<script src="js/pwa.js" defer></script>
-<script src="js/pwa-refresh.js" defer></script>
-  <link rel="stylesheet" href="css/mobile-first.css">
-  <link rel="stylesheet" href="css/mobile-layout-fix.css">
-  <script src="js/layout-audit.js" defer></script>
+<script src="js/pwa.js?v=8" defer></script>
+<script src="js/pwa-refresh.js?v=8" defer></script>
+  <link rel="stylesheet" href="css/mobile-first.css?v=8">
+  <link rel="stylesheet" href="css/mobile-layout-fix.css?v=8">
+  <script src="js/layout-audit.js?v=8" defer></script>
 </head>
 <body>
 
@@ -32,7 +32,7 @@
         <b id="ringPct">0%</b>
       </div>
       <div class="ttl">
-        <h1>Обзвон салонов</h1>
+        <h1>Обзвон</h1>
         <p id="sub">Загрузка…</p>
       </div>
       <button class="owner-btn" id="ownerBtn" type="button" aria-label="Кто звонит"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span id="ownerName">Имя</span></button>
@@ -67,6 +67,8 @@
 
 <main class="wrap">
   <div class="err" id="err"></div>
+  <div class="tools" id="tools"><button type="button" data-t="say">Что говорить</button><button type="button" data-t="new">Свой клиент готов</button></div>
+  <section class="team" id="team" aria-label="Чьи компании"></section>
   <div class="list" id="list">
     <div class="skel"></div><div class="skel"></div><div class="skel"></div>
   </div>
@@ -77,6 +79,7 @@
   <span id="fabTxt">Следующий</span>
 </button>
 <div class="toast" id="toast"></div>
+<dialog class="panel" id="panel"></dialog>
 <div class="sheet" id="sheet">
   <div class="sheet-backdrop" data-a="sheet-close"></div>
   <div class="sheet-body">
@@ -86,18 +89,21 @@
   </div>
 </div>
 <script src="contacts.js"></script>
-<script src="js/config.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/sync.js"></script>
-<script src="js/themes.js"></script>
-<script src="js/api.js"></script>
-<script src="js/messages.js"></script>
-<script src="js/render.js"></script>
-<script src="js/actions.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/export.js"></script>
-<script src="js/voice.js"></script>
-<script src="js/main.js"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/utils.js?v=8"></script>
+<script src="js/storage.js?v=8"></script>
+<script src="js/sync.js?v=8"></script>
+<script src="js/themes.js?v=8"></script>
+<script src="js/api.js?v=8"></script>
+<script src="js/messages.js?v=8"></script>
+<script src="js/agents.js?v=8"></script>
+<script src="js/render.js?v=8"></script>
+<script src="js/actions.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/say.js?v=8"></script>
+<script src="js/deal.js?v=8"></script>
+<script src="js/export.js?v=8"></script>
+<script src="js/voice.js?v=8"></script>
+<script src="js/main.js?v=8"></script>
 </body>
 </html>

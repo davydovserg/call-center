@@ -19,7 +19,7 @@ async function flushOutbox(){
       sheet,
       result:   patch.result,
       note:     patch.note,
-      owner:    (typeof getOwner==='function'&&getOwner())||undefined  // пусто — не трогаем колонку
+      owner:    patch.owner   // undefined — не трогаем колонку, '' — вернули в базу
     });
     try{
       const blob=new Blob([body],{type:'text/plain;charset=UTF-8'});

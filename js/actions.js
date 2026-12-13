@@ -41,6 +41,7 @@ function performPhoneAction(id, action, idx, viaLink){
   const it=items.find(x=>x.id===id); if(!it) return;
   const phone=it.phones[idx]; if(!phone) return;
   const d=digits(phone);
+  own(it);
   const s=st(id); s.p=idx;
 
   if(action==='call'){
@@ -68,10 +69,17 @@ $('list').addEventListener('click',e=>{
   const it=items.find(x=>x.id===id); if(!it) return;
   const s=st(id);
   const a=el.dataset.a;
+  if(a!=='share'&&a!=='noop'){
+    if(!getOwner()){e.preventDefault();askOwner();return}
+    if(!canWork(it)){e.preventDefault();toast('Эту компанию ведёт '+holder(it));return}
+  }
+  if(a==='deal'){e.preventDefault();openDeal(id);return}
+  if(a==='release'){e.preventDefault();release(it);return}
 
   if(a==='call'){
     // прямая ссылка на номер (один телефон)
     if(!it.phones.length){e.preventDefault();return}
+    own(it);
     s.calledAt=Date.now(); saveState();
     queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n||'',calledAt:s.calledAt});
     pending=id;
@@ -114,7 +122,8 @@ $('list').addEventListener('click',e=>{
   if(a==='st'){
     e.preventDefault();
     const v=el.dataset.s;
-    s.s=s.s===v?'':v; s.ts=Date.now(); saveState();
+    own(it);
+    s.s=s.s===v?'':v; s.ts=s.d=Date.now(); saveState();
     queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n||'',calledAt:s.calledAt||0});
     pending=null;
     toast(s.s?STATUS[s.s].t+' ✓':'Статус снят');
@@ -132,7 +141,9 @@ $('list').addEventListener('click',e=>{
 $('list').addEventListener('input',e=>{
   if(e.target.dataset.a==='note'){
     const id=e.target.closest('.card').dataset.id; const s=st(id);
-    s.n=e.target.value; saveState(); autosize(e.target);
+    const it=items.find(x=>x.id===id); if(!it||!getOwner()||!canWork(it)) return;
+    own(it);
+    s.n=e.target.value; s.d=Date.now(); saveState(); autosize(e.target);
     queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n,calledAt:s.calledAt||0});
   }
 });
@@ -204,7 +215,7 @@ function handleCardHash(){
 
   const visible = items.some(it => it.id === id && passes(it));
   if (!visible) {
-    filter = 'all';
+    filter = 'all'; scope = 'all';
     query = '';
     const q = $('q'); if (q) q.value = '';
     const sb = $('searchBox'); if (sb) sb.classList.remove('has');

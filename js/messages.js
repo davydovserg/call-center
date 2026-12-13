@@ -1,24 +1,42 @@
 /* Шаблоны сообщений в мессенджеры + отметка «писали» в таблице.
    Отправка только ручная: кнопка открывает чат с готовым текстом, человек сам жмёт «Отправить». */
 
-const MSG_EXAMPLES=[
-  ['Время красоты','https://davydovserg.github.io/studio-time-/'],
-  ['Артелия','https://davydovserg.github.io/Arteliy/']
-];
-const MSG_LINKS=MSG_EXAMPLES.map(([n,u])=>`• ${n} — ${u}`).join('\n');
+const MSG_EXAMPLE='https://davydovserg.github.io/studio-time-/';        // пример сайта: салон «Время красоты»
+const MSG_WORKS='https://davydovserg.github.io/Portfolio-D/';           // все работы
+const msgWho=()=>{const n=getOwner().split(/\s+/)[0];return n?`Это ${n}, студия Davydov AI`:'Это студия Davydov AI'};
 
 const MSG_TPL={
   talked:{
     t:'После разговора',
-    text:n=>`Добрый день, «${n}»! Спасибо, что уделили время на разговор.\n\n`+
-      `Как договаривались, присылаю примеры сайтов, которые мы сделали для салонов красоты:\n${MSG_LINKS}\n\n`+
-      `Посмотрите, когда будет минутка, — с радостью ответим на вопросы.`
+    text:()=>`Здравствуйте! ${msgWho()}, мы с вами только что говорили.\n\n`+
+      `Вот пример нашего сайта, салон «Время красоты»: ${MSG_EXAMPLE}\n\n`+
+      `Ещё делаем рекламные видео, сторис, презентации и приложения: ${MSG_WORKS}\n\n`+
+      `Сайт и код остаются у вас, подписок нет. Посмотрите, пожалуйста. Что понравится, а чего не хватает?`
   },
   noanswer:{
     t:'Не взяли трубку',
-    text:n=>`Добрый день, «${n}»! Звонили вам сегодня, но не дозвонились.\n\n`+
-      `Хотели показать примеры сайтов, которые мы делаем для салонов красоты:\n${MSG_LINKS}\n\n`+
-      `Если интересно — напишите, когда удобно созвониться.`
+    text:n=>`Здравствуйте! ${msgWho()}. Звонили в «${n}», но не дозвонились.\n\n`+
+      `Помогаем бизнесу стать заметнее: делаем сайты, рекламные видео и сторис, ведём Яндекс Карты. Вот пример сайта: ${MSG_EXAMPLE}\n\n`+
+      `Когда вам удобно поговорить две минуты?`
+  },
+  material:{
+    t:'Собрать материалы',
+    text:()=>`Здравствуйте! ${msgWho()}. Сделаем первый экран сайта бесплатно, чтобы вы увидели именно свой.\n\n`+
+      `Пришлите, пожалуйста:\n`+
+      `1. Ссылку на вашу карточку в Яндекс Картах\n`+
+      `2. Логотип, если есть\n`+
+      `3. 10 фото работ или товаров и 3 фото места, лучше файлами\n`+
+      `4. Что в карточке устарело?\n\n`+
+      `Получится сегодня до вечера?`
+  },
+  price:{
+    t:'Цены',
+    text:()=>`Есть три варианта сайта.\n\n`+
+      `30 000 ₽: информация, контакты и карта.\n`+
+      `80 000 ₽: ещё обратная связь, ИИ-видео для рилс и уникальные фишки.\n`+
+      `До 100 000 ₽: всё это, онлайн-оплата и вау-эффекты.\n\n`+
+      `Подписок нет, сайт и код полностью ваши. Отдельно вы платите только REG.RU за домен и хостинг, они тоже ваши.\n\n`+
+      `Что вам ближе?`
   }
 };
 const MSG_APP={wa:'WhatsApp',tg:'Telegram',max:'Max'};
@@ -27,17 +45,16 @@ const MSG_APP={wa:'WhatsApp',tg:'Telegram',max:'Max'};
 function tplOf(id){
   const s=state[id]||{};
   if(MSG_TPL[s.tpl])return s.tpl;
-  return s.s==='noanswer'?'noanswer':'talked';
+  return s.s==='noanswer'?'noanswer':s.s==='interest'?'material':'talked';
 }
 function msgText(it){
-  const name=String(it.name||'').replace(/^[«"“]+|[»"”]+$/g,'').trim();
+  const name=String(it.name||'').replace(/[«»"“”„]/g,'').trim();
   return MSG_TPL[tplOf(it.id)].text(name);
 }
 
 /* ссылка на чат: WhatsApp — с текстом; Telegram — по номеру (текст в буфер);
    MAX не открывает чат по номеру — открываем MAX, текст в буфер */
 function msgHref(action,d,it){
-  if(!isBeautyTheme())it=null;                 // шаблоны — только для бьюти
   if(action==='wa')return 'https://wa.me/'+d+(it?'?text='+encodeURIComponent(msgText(it)):'');
   if(action==='tg')return 'https://t.me/+'+d;
   if(action==='max')return 'https://web.max.ru/';
@@ -59,7 +76,7 @@ function copyText(text){
 }
 
 /* последняя отметка «писали» из заметки: «WhatsApp: после разговора 16.11» */
-const MSG_LOG_RE=/(WhatsApp|Telegram|Max): (после разговора|не взяли трубку) (\d{2}\.\d{2})/gi;
+const MSG_LOG_RE=/(WhatsApp|Telegram|Max): (после разговора|не взяли трубку|собрать материалы|цены) (\d{2}\.\d{2})/gi;
 function lastMsgLog(note){
   const all=[...String(note||'').matchAll(MSG_LOG_RE)];
   return all.length?all[all.length-1][0]:'';
@@ -67,8 +84,8 @@ function lastMsgLog(note){
 
 /* вызывается при клике по кнопке мессенджера (в карточке или в шторке) */
 function onMessengerClick(id,action,phone){
-  if(!isBeautyTheme()) return;                 // не бьюти: просто открыть чат
   const it=items.find(x=>x.id===id); if(!it) return;
+  own(it);
   const s=st(id);
   const text=msgText(it);
 
@@ -76,11 +93,11 @@ function onMessengerClick(id,action,phone){
     copyText(text).then(ok=>{
       if(!ok){toast('Не удалось скопировать текст');return}
       toast(action==='tg'
-        ?'Текст скопирован — вставьте в чат Telegram'
-        :'Текст скопирован. В MAX найдите '+fmt(phone)+' и вставьте',4500);
+        ?'Текст скопирован, вставь его в чат Telegram'
+        :'Текст скопирован. В MAX найди '+fmt(phone)+' и вставь',4500);
     });
   }else{
-    toast('Открываю WhatsApp — проверьте текст и отправьте');
+    toast('Открываю WhatsApp. Проверь текст и отправь');
   }
 
   // отметка в заметке → колонка «заметка» таблицы (существующий doPost)
@@ -90,7 +107,7 @@ function onMessengerClick(id,action,phone){
   if(!note.split('\n').some(l=>l.trim()===line)){
     s.n=note?note.replace(/\s+$/,'')+'\n'+line:line;
   }
-  s.ts=Date.now(); saveState();
+  s.ts=s.d=Date.now(); saveState();
   queuePush(id,{result:s.s?STATUS[s.s].t:'',note:s.n,calledAt:s.calledAt||0});
 
   // перерисовка после того, как ссылка уже открылась (отсоединённая <a> не переходит)
