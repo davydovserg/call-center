@@ -28,6 +28,9 @@ function doGet(e) {
       .filter(s => !s.isSheetHidden()).map(s => s.getName());
     return out({ sheets: names }, e);
   }
+  // сайт спрашивает: этот телефон уже кто-то ведёт?
+  if (p.phone) return out({ busy: busyBy_(findPhone_(p.phone), p.owner) }, e);
+
   const sh = getSheet(p.sheet);
   if (!sh) return out({ error: 'Лист не найден: ' + (p.sheet || SHEET_NAME) }, e);
 
@@ -52,6 +55,7 @@ function doPost(e) {
     let body;
     try { body = JSON.parse(raw); } catch (err) { return out({ error: 'Некорректный JSON' }, e); }
     if (!body || typeof body !== 'object' || !body.key) return out({ error: 'Нет ключа строки' }, e);
+    if (body.add) return out(addClient_(body.key, body.add), e);   // клиент, которого агент нашёл сам
 
     const sh = getSheet(body.sheet);
     if (!sh) return out({ error: 'Лист не найден' }, e);
@@ -102,6 +106,78 @@ function doPost(e) {
   } catch (err) {
     return out({ error: String(err) }, e);
   }
+}
+
+/* ---------- свой клиент агента: новая строка на вкладке «Свои клиенты» ---------- */
+const OWN_SHEET = 'Свои клиенты';
+const OWN_HEAD = ['key', 'name', 'phones', 'url', COL.result, COL.note, COL.lpr, COL.owner, COL.sent];
+function addClient_(key, a) {
+  key = String(key);
+  if (!/^client-[\w-]+$/.test(key)) return { error: 'Неверный ключ клиента' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);                       // двое отправили одновременно — пишем по очереди
+  try {
+    const ss = SS();
+    let sh = ss.getSheetByName(OWN_SHEET);
+    if (!sh) {
+      sh = ss.insertSheet(OWN_SHEET, ss.getNumSheets());
+      sh.getRange(1, 1, 1, OWN_HEAD.length).setValues([OWN_HEAD]);
+      try { formatSheet(sh); } catch (err) {}  // оформление не должно мешать записи
+    }
+    const values = sh.getDataRange().getValues();
+    const head = values[0].map(h => String(h).trim());
+    const k = head.indexOf('key');
+    const found = values.findIndex((v, i) => i > 0 && String(v[k]) === key);
+    if (found > 0) return { ok: true, row: found + 1 };   // повторная отправка — уже записано
+
+    // тот же телефон уже есть в таблице
+    const hits = findPhone_(a.phones);
+    const busy = busyBy_(hits, a.owner);
+    if (!busy && hits.length) {                // свободна или уже у этого агента — пишем в её же строку
+      const h = hits[0], put = (name, v) => { const c = h.head.indexOf(name) + 1; if (c) h.sh.getRange(h.row, c).setValue(v); };
+      const old = String(h.get(COL.note)).trim(), add = String(a.note || '');
+      if (old.indexOf(add) < 0) put(COL.note, (old ? old + '\n' : '') + add);
+      put(COL.result, 'Интерес'); put(COL.owner, String(a.owner || ''));
+      return { ok: true, row: h.row };
+    }
+    if (busy) a.note = 'Повтор! Уже ведёт: ' + busy + '\n' + a.note;
+
+    const data = { key: key, name: a.name, phones: a.phones, url: a.url };
+    data[COL.result] = 'Интерес'; data[COL.note] = a.note; data[COL.owner] = a.owner;
+    const row = sh.getLastRow() + 1;
+    if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
+    sh.getRange(row, 1, 1, head.length).setNumberFormat('@')
+      .setValues([head.map(h => String(data[h] == null ? '' : data[h]).slice(0, 2000))]);
+    SpreadsheetApp.flush();
+    return { ok: true, row: row };
+  } finally { lock.releaseLock(); }
+}
+
+// строки на всех вкладках, где есть такой телефон (сравниваем последние 10 цифр)
+const phoneKeys_ = s => String(s || '').split(/[,;\n]/).map(x => x.replace(/\D/g, '').slice(-10)).filter(x => x.length === 10);
+function findPhone_(phone) {
+  const want = phoneKeys_(phone), res = [];
+  if (!want.length) return res;
+  SS().getSheets().filter(sh => !sh.isSheetHidden()).forEach(sh => {
+    const vals = sh.getDataRange().getValues();
+    const head = vals[0].map(h => String(h).trim()), c = head.indexOf('phones');
+    if (c < 0) return;
+    vals.forEach((v, i) => {
+      if (i && phoneKeys_(v[c]).some(x => want.indexOf(x) >= 0))
+        res.push({ sh: sh, row: i + 1, head: head, get: n => { const k = head.indexOf(n); return k < 0 ? '' : v[k]; } });
+    });
+  });
+  return res;
+}
+// кто уже ведёт: имя другого агента, «студия» (есть история без имени) или пусто
+function busyBy_(hits, owner) {
+  const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  for (const h of hits) {
+    const o = String(h.get(COL.owner)).trim();
+    if (o && norm(o) !== norm(owner)) return o;
+    if (!o && (String(h.get(COL.result)).trim() || String(h.get(COL.note)).trim())) return 'студия';
+  }
+  return '';
 }
 
 /* ---------- helpers ---------- */
